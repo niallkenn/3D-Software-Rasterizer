@@ -31,7 +31,7 @@ void getCameraToWorld(vec3 camLocation, vec3 target, vec3 worldUp, vec4* matrix)
     }
 }
 
-void worldPointToCam(mat4 camToWorld, vec3 point, vec2 dst) {
+void worldPointToCam(mat4 camToWorld, vec3 point, vec3 dst) {
     mat4 worldToCam;
     glm_mat4_inv(camToWorld, worldToCam);
 
@@ -44,6 +44,7 @@ void worldPointToCam(mat4 camToWorld, vec3 point, vec2 dst) {
     float tanHalfFov = tanf(glm_rad(FOV * 0.5f));
     dst[X] = (transformed4[X] / -transformed4[Z]) / (tanHalfFov * aspect);
     dst[Y] = (transformed4[Y] / -transformed4[Z]) / tanHalfFov;
+    dst[Z] = -transformed4[Z];
 }
 
 bool worldTriFacingCam(vec3 p0, vec3 p1, vec3 p2, vec3 camLocation) {

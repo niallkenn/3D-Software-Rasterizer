@@ -1,7 +1,11 @@
 #include "rasterizer.h"
 #include "definitions.h"
 
-uint8_t pointInTriangle(vec2 p, vec2 t0, vec2 t1, vec2 t2) {
+uint8_t pointInTriangle(vec2 p, vec2 t0, vec2 t1, vec2 t2, float* w0, float* w1, float* w2) {
+    bool writeWeights = true;
+    if (!w0 || !w1 || !w2) {
+        writeWeights = false;
+    }
     vec2 edge;
     vec2 point;
     // t0 -> t1
@@ -23,7 +27,7 @@ uint8_t pointInTriangle(vec2 p, vec2 t0, vec2 t1, vec2 t2) {
 
     float dot2 = glm_vec2_dot(edge, point);
 
-    if (dot1 >= 0 != dot2 >= 0) return 0;
+    if ((dot1 >= 0) != (dot2 >= 0)) return 0;
 
     // t2 -> t0
     glm_vec2_sub(t0, t2, edge);
@@ -35,12 +39,24 @@ uint8_t pointInTriangle(vec2 p, vec2 t0, vec2 t1, vec2 t2) {
 
     float dot3 = glm_vec2_dot(edge, point);
 
-    if (dot1 >= 0 != dot3 >= 0) return 0;
+    if ((dot1 >= 0) != (dot3 >= 0)) return 0;
+
+    if (writeWeights) {
+        float sum = dot1 + dot2 + dot3;
+        if (sum != 0.0f) {
+            float invSum = 1.0f / sum;
+            *w0 = dot2 * invSum;
+            *w1 = dot3 * invSum;
+            *w2 = dot1 * invSum;
+        } else {
+            *w0 = *w1 = *w2 = 0.0f;
+        }
+    }
 
     return 1;
 }
 
-void drawTri(vec2 p0, vec2 p1, vec2 p2, uint32_t colour, uint32_t* buffer) {
+void drawTri(vec3 p0, vec3 p1, vec3 p2, uint32_t colour, uint32_t* colourBuffer, float* zBuffer) {
     float f_min_x = fminf(p0[X], fminf(p1[X], p2[X]));
     float f_min_y = fminf(p0[Y], fminf(p1[Y], p2[Y]));
     float f_max_x = fmaxf(p0[X], fmaxf(p1[X], p2[X]));
@@ -58,21 +74,29 @@ void drawTri(vec2 p0, vec2 p1, vec2 p2, uint32_t colour, uint32_t* buffer) {
 
     for (int y = min_y; y < max_y; y++) {
         for (int x = min_x; x < max_x; x++) {
+            float w0, w1, w2;   
             vec2 half = {x + 0.5f, y + 0.5f};
-            if (pointInTriangle(half, p0, p1, p2) == 1)
-                buffer[y * WIDTH + x] = colour;
+            if (pointInTriangle(half, p0, p1, p2, &w0, &w1, &w2) == 1) {
+                float depth = (w0 * p0[Z] + w1 * p1[Z] + w2 * p2[Z]);
+                int index = y * WIDTH + x;
+
+                if (depth < zBuffer[index]) {
+                    zBuffer[index] = depth;
+                    colourBuffer[index] = colour;
+                }
+            }
         }
     }
 }
 
-void drawConvexPolygon(vec2* points, uint32_t* colours, int numPoints, uint32_t* buffer) {
+void drawConvexPolygon(vec2* points, uint32_t* colours, int numPoints, uint32_t* buffer, float* zBuffer) {
     if (numPoints == 3) {
-        drawTri(points[0], points[1], points[2], colours[0], buffer);
+        drawTri(points[0], points[1], points[2], colours[0], buffer, zBuffer);
         return;
     }
     
     for (int i = 0; i < numPoints - 1; i++) {
-        drawTri(points[0], points[i], points[i + 1], colours[i], buffer);
+        drawTri(points[0], points[i], points[i + 1], colours[i], buffer, zBuffer);
     }
 }
 
